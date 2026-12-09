@@ -6,7 +6,9 @@ title: "Web Service Outage Troubleshooting Runbook"
 
 This runbook provides **step-by-step instructions to diagnose and resolve web service outages** in the Home Lab. Traffic reaches the stack via one of two entry paths — **External** through Cloudflare, or **Internal** through Pi-hole DNS — and both paths converge at rproxy-0. OAuth2 identity verification via Azure Entra ID is handled at rproxy-0 and may or may not be enabled depending on the service.
 
-> ⚡ Important: Start with **0️⃣ Quick Triage**. A stopped backend service or a powered-off VM is the most common cause of an outage, and it shows up as a **502 Bad Gateway** from Cloudflare or nginx — which looks like a proxy or Cloudflare problem but isn't.
+> 📊 **Start with the dashboard.** The [Grafana Service Path dashboard](https://grafana.refol.us/d/service-path/service-path) probes every hop of a service's request path (public and internal DNS, Cloudflare, rproxy-0, rproxy-1/2, the backend host and the application) and shows the probable failure location. Check it first to see which steps below apply. 👉 See: [Service Path Dashboard](service_path_dashboard.md) on details how this dashboard works.
+
+> ⚡ **Important:** If the dashboard is not available, start with **0️⃣ Quick Triage**. A stopped backend service or a powered-off VM is the most common cause of an outage, and it shows up as a **502 Bad Gateway** from Cloudflare or nginx — which looks like a proxy or Cloudflare problem but isn't.
 
 ---
 

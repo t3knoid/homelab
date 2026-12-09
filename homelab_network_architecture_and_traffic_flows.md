@@ -27,6 +27,8 @@ This diagram recreates the physical topology in the homelab network as defined i
 
 This diagram represents the *physical* wiring and switching hierarchy. The logical architecture below overlays VLANs, DMZ boundaries, and traffic flows on top of this structure.
 
+The request path described here is monitored hop by hop on the [Service Path Dashboard](service_path_dashboard.md), which probes the external path (public DNS → Cloudflare → rproxy-0) and the internal path (Pi-hole → rproxy-0) separately.
+
 ---
 
 # 🧭 **2. VLAN & Security Zone Architecture**

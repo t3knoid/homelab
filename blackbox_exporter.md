@@ -7,6 +7,10 @@ title: "Blackbox Exporter Usage Guide"
 ## 🎯 Overview  
 Prometheus Blackbox Exporter probes endpoints over network protocols (HTTP, HTTPS, TCP, ICMP, DNS) and exposes probe results as Prometheus metrics. Unlike node‑level exporters, it measures service reachability and response characteristics from the perspective of the probe host.
 
+👉 See also:
+- **[Adding Blackbox Exporter Targets](adding_blackbox_exporter_targets.md)**
+- **[Service Path Monitoring](service_path_monitoring.md)**: a hop-by-hop request-path dashboard built from Blackbox probes
+
 ## 📌 Common Use Cases  
 - Website/API uptime checks  
 - TLS certificate expiration monitoring  

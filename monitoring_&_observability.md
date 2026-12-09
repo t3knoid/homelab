@@ -74,32 +74,38 @@ To read further details,
 
 ## 🖥️ Per‑Service Monitoring
 
-Each major subsystem in the homelab has its own monitoring page:
+Each major subsystem in the homelab has its own monitoring page and Grafana dashboard(s).
+Start at the [Observability Landing](https://grafana.refol.us/d/observability-landing) or the
+[Homelab Summary](https://grafana.refol.us/d/homelab-summary) for an overall view.
 
 - **Compute**
-  - [Proxmox Monitoring](proxmox_monitoring.md)
-  - [Node Monitoring](node_monitoring.md)
-  - [Docker Monitoring](docker_monitoring.md)
+  - [Proxmox Monitoring](proxmox_monitoring.md): [Proxmox VE Status](https://grafana.refol.us/d/proxmox-ve-status) · [Proxmox VE Guest Detail](https://grafana.refol.us/d/proxmox-ve-guest-detail)
+  - [Node Monitoring](node_monitoring.md): [Node Exporter Overview](https://grafana.refol.us/d/node-exporter-overview) · [Node Exporter Node Detail](https://grafana.refol.us/d/node-exporter-node-detail) · [Node Availability Grid](https://grafana.refol.us/d/node-availability-grid) · [Failed Services](https://grafana.refol.us/d/failed-services-overview)
+  - [Docker Monitoring](docker_monitoring.md): *no dashboard yet*
 
 - **Storage**
-  - [Ceph Monitoring](ceph_monitoring.md)
-  - [Synology Monitoring](synology_monitoring.md)
-  - [TrueNAS Monitoring](truenas_monitoring.md)
+  - [Ceph Monitoring](ceph_monitoring.md): Ceph panels on [Proxmox VE Status](https://grafana.refol.us/d/proxmox-ve-status)
+  - [Synology Monitoring](synology_monitoring.md): *no dashboard yet*
+  - [TrueNAS Monitoring](truenas_monitoring.md): update status only, on [Application Update Status](https://grafana.refol.us/d/application-update-status)
 
 - **Applications**
-  - [Plex Monitoring](plex_monitoring.md)
-  - [Media Stack Monitoring](media_stack_monitoring.md) (Radarr, Sonarr, Lidarr, Sabnzbd, CalibreWeb, LazyLibrarian)
+  - [Plex Monitoring](plex_monitoring.md): [Plex Media Server](https://grafana.refol.us/d/plex-media-server)
+  - [Media Stack Monitoring](media_stack_monitoring.md) (Radarr, Sonarr, Lidarr, Sabnzbd, CalibreWeb, LazyLibrarian): [Web Service Status](https://grafana.refol.us/d/web-service-status) · [Application Update Status](https://grafana.refol.us/d/application-update-status)
+    - Request path per service: [Radarr](https://grafana.refol.us/d/service-path?var-service=radarr) · [Sonarr](https://grafana.refol.us/d/service-path?var-service=sonarr) · [Lidarr](https://grafana.refol.us/d/service-path?var-service=lidarr) · [Sabnzbd](https://grafana.refol.us/d/service-path?var-service=sabnzbd) · [CalibreWeb](https://grafana.refol.us/d/service-path?var-service=books) · [LazyLibrarian](https://grafana.refol.us/d/service-path?var-service=lazy)
+  - Databases: [PostgreSQL Status](https://grafana.refol.us/d/postgresql-status)
 
 - **Networking**
-  - [Pi-hole Monitoring](pi-hole_monitoring.md)
-  - [Network Device Monitoring](network_device_monitoring.md)
+  - [Pi-hole Monitoring](pi-hole_monitoring.md): [DNS](https://grafana.refol.us/d/pihole-dns)
+  - [Network Device Monitoring](network_device_monitoring.md): *no dashboard yet*
 
 - **Reverse Proxy**
-  - [Nginx Reverse Proxy Monitoring](nginx_reverse_proxy_monitoring.md) 
+  - [Nginx Reverse Proxy Monitoring](nginx_reverse_proxy_monitoring.md): [NGINX](https://grafana.refol.us/d/MsjffzSZz) · [Reverse Proxy & Entra ID Health](https://grafana.refol.us/d/rproxy-entra-id-health) · [Service Path](https://grafana.refol.us/d/service-path) (where a request to a web service stops)
+
+- **Patching**
+  - [Linux Update Status](https://grafana.refol.us/d/linux-update-status) · [Linux Release Upgrade Progress](https://grafana.refol.us/d/linux-release-upgrade-progress)
 
 These pages document exporters, dashboards, alerts, and troubleshooting workflows.
 
----
 
 ## 🚨 Alerting
 

@@ -18,6 +18,8 @@ The following is a list of Runbooks grouped by category.
 | **[Configure An Inventory For Entra ID OAuth2](configure_an_inventory_for_entra_id_oauth2.md)** | Step-by-step instructions on how to update an inventory so a site behind rproxy uses oauth2-proxy with Microsoft Entra ID. |
 | **[Configure An Inventory Host Web Service For A Reverse Proxy](configure_an_inventory_host_web_service_for_a_reverse_proxy.md)** | This runbook explains how to update an inventory so a host web service is available through the repository's reverse proxy setup. |
 | **[Rotate Azure Entra ID OAuth2 Client Secret Runbook](rotate_azure_entra_id_oauth2_client_secret_runbook.md)** | Follow these steps when Azure Entra ID App Registration secret expires. |
+| **[Manage The Ansible Entra ID Management App](manage_the_ansible_entra_id_management_app.md)** | Explains the Entra ID app registration that Ansible signs in as. |
+
 
 ---
 

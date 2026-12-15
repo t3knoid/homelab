@@ -51,7 +51,7 @@ This ensures **controlled access** while maintaining operational flexibility.
 Two [Ansible control nodes](https://github.com/t3knoid/ansible/blob/main/inventory/ansible/inventory.ini) orchestrate automation tasks.
 
 For a complete guide on configuring an Ansible node, 
-👉 see [Configuring an Ansible Control Node](configuring_an_ansible_control_node.md)
+👉 see [Setting Up an Ansible Control Node](setting_up_an_ansible_control_node.md)
  
 ### Working on a Control Node
 

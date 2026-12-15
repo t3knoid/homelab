@@ -2,30 +2,30 @@
 title: "Securing a Public Homelab Service with Cloudflare and Nginx"
 ---
 
-# 🔐 Securing a Public Homelab Service with Cloudflare and Nginx
+# Securing a Public Homelab Service with Cloudflare and Nginx
 
-This how-to article covers exposing a homelab web service to the internet without exposing all of it. Cloudflare's free plan protects the edge, and the frontend Nginx reverse proxy decides which paths the internet can reach.
+Dec 14, 2026
 
-It applies to any service that needs a public page but keeps admin functions on the LAN. ROSIE, the homelab's self-hosted AI assistant, was the first service published this way (See [Building ROSIE](building_rosie.md)).
+I wanted to put ROSIE, my self-hosted AI assistant, on the internet (see [Building ROSIE](building_rosie.md)). Not all of it. Just the public page. The admin side, uploads and settings stay at home on the LAN.
 
-Examples on this page use `app.refol.us` as the site name. Replace it, the paths and the limits with the service's own.
+My sites already sit behind Cloudflare, so I figured most of the work was done. It wasn't. This is how I closed the gaps using Cloudflare's free plan and my frontend Nginx reverse proxy. It works for any service that needs a public page but should keep its admin functions to itself.
 
----
+The examples use `app.refol.us` as the site name. Swap in your own site, paths and limits.
 
-## 🧭 **1. The Problem**
+If you want to skip ahead, you can see the result yourself at [rosie.refol.us](https://rosie.refol.us). The full write-up of the setup starts below.
 
-A typical homelab site passes every request straight to the app. The site's server block allows only the LAN subnets and Cloudflare's IP ranges, then denies everything else. That stops anyone from going around Cloudflare.
+## The problem
 
-But every internet visitor arrives from a Cloudflare IP. To Nginx, "allow Cloudflare" means "allow the whole internet." That leaves two common gaps:
+A typical homelab site passes every request straight to the app. My server blocks allow only the LAN subnets and Cloudflare's IP ranges, then deny everything else. That stops anyone from going around Cloudflare. So far so good.
 
-- **Admin endpoints are reachable by anyone.** Many self-hosted apps expose upload, sync, settings or API docs endpoints with weak or no authentication.
-- **Expensive endpoints can be abused.** A search, AI or report endpoint that takes seconds of CPU or GPU per request can be tied up by a single script.
+Here's the thing. Every internet visitor shows up at my proxy with a Cloudflare IP. To Nginx, "allow Cloudflare" means "allow the whole internet." I mean, that's the whole point of a proxy, right? That leaves two holes:
 
-The fix is layered. Cloudflare filters at the edge, and Nginx makes only the pages the public needs reachable and rate-limits the expensive ones per visitor.
+- **Anyone can reach the admin endpoints.** A lot of self-hosted apps expose upload, sync, settings or API docs pages with weak authentication or none at all.
+- **Anyone can abuse the expensive endpoints.** A search, AI or report endpoint that chews through seconds of CPU or GPU per request can be tied up by a single script. ROSIE's AI endpoint is exactly that kind of endpoint.
 
----
+There's no single setting that fixes this. It takes layers. Cloudflare filters at the edge, and Nginx opens only the pages the public needs and rate-limits the expensive ones for each visitor.
 
-## 🏗️ **2. Architecture**
+## How it's laid out
 
 {% raw %}
 ```
@@ -55,27 +55,27 @@ The fix is layered. Cloudflare filters at the edge, and Nginx makes only the pag
 ```
 {% endraw %}
 
-Each layer does one job:
+I like each piece to have one job:
 
 | Layer | Job |
 | --- | --- |
-| Cloudflare | Hides the WAN IP, terminates public TLS, absorbs floods before they reach home bandwidth |
+| Cloudflare | Hides my WAN IP, handles public TLS, soaks up floods before they eat my home bandwidth |
 | Frontend Nginx | Decides which paths the internet can reach, rate-limits expensive endpoints per real visitor |
-| Backend Nginx | Accepts traffic only from the frontend proxy, never from the internet or other hosts |
-| VLAN ACLs | Block any path to the backend and the services that doesn't come from the frontend proxy |
-| App | Verifies the Turnstile token so scripts can't use public forms |
+| Backend Nginx | Only talks to the frontend proxy. Never the internet, never any other host |
+| VLAN ACLs | Block any route to the backend and the services that doesn't come from the frontend proxy |
+| App | Checks the Turnstile token so scripts can't use the public forms |
 
-See [Homelab Network Architecture and Traffic Flows](homelab_network_architecture_and_traffic_flows.md) for where each piece sits on the network.
+If you want to see where each piece sits on my network, see [Homelab Network Architecture and Traffic Flows](homelab_network_architecture_and_traffic_flows.md).
 
-### **Double reverse proxy and VLAN isolation**
+### Two proxies and a wall
 
-The Cloudflare and Nginx controls in this how-to work best on top of a double reverse proxy, as documented in [Reverse-Proxy](reverse-proxy.md). A frontend proxy faces the internet, and a separate backend proxy faces the services. If the frontend is ever misconfigured or compromised, the services still sit behind a second proxy and a network boundary.
+All of this works best on top of a double reverse proxy, which I wrote up in [Reverse-Proxy](reverse-proxy.md). One proxy faces the internet and a separate one faces the services. Why bother? If I ever fat-finger the frontend config, or somebody gets into it, the services are still behind a second proxy and a network boundary. I'd rather not find out the hard way.
 
-- **Frontend proxy.** Sits on an internet-facing VLAN (the DMZ) and only accepts traffic from Cloudflare. It terminates TLS, applies the path allowlist and rate limits, then forwards to the backend.
-- **Backend proxy.** Sits on an internal VLAN and only accepts traffic from the frontend proxy. It never accepts traffic from the internet, from Cloudflare, or from any other host.
-- **VLAN ACLs.** The gateway enforces the same rule at the network layer. Only the frontend proxy's address, on the DMZ VLAN, may reach the backend proxy. Everything else from the DMZ is denied.
+- **Frontend proxy.** Lives on an internet-facing VLAN (the DMZ) and only takes traffic from Cloudflare. It handles TLS, applies the path allowlist and rate limits, then hands off to the backend.
+- **Backend proxy.** Lives on an internal VLAN and only takes traffic from the frontend proxy. Not the internet, not Cloudflare, not anybody else.
+- **VLAN ACLs.** The gateway enforces the same rule at the network layer. Only the frontend proxy's address on the DMZ VLAN can reach the backend proxy. Everything else from the DMZ is denied.
 
-In this homelab, the flow looks like this:
+The flow looks like this:
 
 {% raw %}
 ```
@@ -84,7 +84,7 @@ Internet → Cloudflare → Frontend proxy (DMZ VLAN) → Backend proxy (interna
 ```
 {% endraw %}
 
-An example of the gateway ACL rules:
+My gateway ACL rules are pretty simple:
 
 | Source | Destination | Port | Action |
 | --- | --- | --- | --- |
@@ -92,7 +92,7 @@ An example of the gateway ACL rules:
 | DMZ VLAN (any other host) | Internal VLANs | any | Deny |
 | Internet | Backend proxy | any | Deny |
 
-The backend proxy can enforce the same rule in Nginx, so a gap in the ACLs doesn't open it up. In each backend server block, replace the address with the frontend proxy's:
+I also put the same rule in each backend server block, in case I ever goof up the ACLs. Use your frontend proxy's address:
 
 {% raw %}
 ```
@@ -101,52 +101,50 @@ deny  all;
 ```
 {% endraw %}
 
-See [VLAN Architecture and Segmentation](vlan_architecture_and_segmentation.md), [DMZ Network Design and Implementation](dmz_network_design_and_implementation.md) and [Gateway VLAN ACL Rules](gateway_vlan_acl_rules.md) for how the VLANs and rules are set up.
+Belt and suspenders. I've made enough mistakes in this homelab to know I'll make more.
 
----
+How I set up the VLANs and rules is covered in [VLAN Architecture and Segmentation](vlan_architecture_and_segmentation.md), [DMZ Network Design and Implementation](dmz_network_design_and_implementation.md) and [Gateway VLAN ACL Rules](gateway_vlan_acl_rules.md).
 
-## ☁️ **3. Cloudflare Free Features**
+## What Cloudflare gives you for free
 
-The base Cloudflare setup (proxied DNS, Full (Strict) TLS, router firewall) is documented on the [Cloudflare](cloudflare.md) page. This how-to adds two free features on top.
+I don't pay Cloudflare a dime for any of this. My base setup (proxied DNS, Full (Strict) TLS, router firewall) is on the [Cloudflare](cloudflare.md) page. For this project I added two more free features on top.
 
 | Feature | What it does |
 | --- | --- |
 | Proxied DNS (orange cloud) | Visitors only ever see Cloudflare's IPs |
-| Universal SSL + Full (Strict) | Public TLS at the edge, validated against the origin certificate |
-| DDoS protection | Absorbs volumetric attacks before they reach the WAN link |
-| Turnstile | Free CAPTCHA alternative. The page gets a token, and the app verifies it before acting |
-| Rate limiting rule | The free plan includes one rule, matched on the URI path and counted per IP |
+| Universal SSL + Full (Strict) | Public TLS at the edge, checked against the origin certificate |
+| DDoS protection | Absorbs volumetric attacks before they reach my WAN link |
+| Turnstile | Free CAPTCHA alternative. The page gets a token, and the app checks it before doing anything |
+| Rate limiting rule | The free plan gives you one, matched on the URI path and counted per IP |
 
-### **Turnstile**
+### Turnstile
 
-Turnstile needs support in the app: the page renders the widget, and the server verifies the token.
+The catch with Turnstile is that your app has to support it. The page shows the widget, and the server checks the token.
 
-1. In the Cloudflare dashboard, open **Turnstile** and add a widget for the site's hostname.
-2. Choose the **Managed** widget mode.
+1. In the Cloudflare dashboard, open **Turnstile** and add a widget for your hostname.
+2. Pick the **Managed** widget mode.
 3. Give the site key to the page and the secret key to the app.
-4. The app checks each token with Cloudflare's `siteverify` endpoint and rejects requests that fail.
+4. The app checks each token with Cloudflare's `siteverify` endpoint and rejects anything that fails.
 
-If the app doesn't support Turnstile, skip it. The Nginx path allowlist and rate limits still apply.
+If your app doesn't support Turnstile, skip it. The Nginx allowlist and rate limits still have your back.
 
-### **Rate limiting rule**
+### Rate limiting rule
 
-On the free plan, a rate limiting rule matches on the URI path, counts per IP, and uses a fixed 10-second period and 10-second block.
+On the free plan, the rule matches on the URI path, counts per IP, and uses a fixed 10-second window and a 10-second block. I pointed mine at the most expensive public endpoint.
 
 1. Go to **Security → WAF → Rate limiting rules** and create a rule.
-2. Expression: `(http.request.uri.path eq "/api/submit")`, using the site's most expensive public endpoint.
+2. Expression: `(http.request.uri.path eq "/api/submit")`. Use your site's most expensive public endpoint.
 3. Characteristics: **IP**.
-4. Requests: a number that a real user won't hit in 10 seconds, for example **3**.
+4. Requests: a number a real person won't hit in 10 seconds. I used **3**.
 5. Action: **Block**.
 
-This stops a flood at Cloudflare. The Nginx limit below stays as the backstop, because a 10-second window can't express a limit like "3 a minute."
+That's good enough to stop a flood at Cloudflare. Here's the rub though. A 10-second window can't do something like "3 a minute." That's why the Nginx limit stays in place as the backstop.
 
----
+## Deciding what the public gets
 
-## 🌐 **4. Public Path Allowlist**
+First I needed to know what the public page actually calls. I opened the browser's developer tools, clicked the Network tab, and used the page like a visitor would. Every request it made went on my list. Everything else stays LAN-only.
 
-Start by listing what the public page actually calls. The browser's developer tools (Network tab) show every request the page makes. Everything not on that list stays LAN-only.
-
-Because this is an allowlist, any endpoint the app adds later stays LAN-only until it's opened here.
+What I like about an allowlist is that anything new the app adds later stays private until I open it on purpose.
 
 | Path | Method | Who can reach it | Limits |
 | --- | --- | --- | --- |
@@ -155,29 +153,23 @@ Because this is an allowlist, any endpoint the app adds later stays LAN-only unt
 | `/api/submit` (expensive endpoint) | POST | Everyone, through Cloudflare | 3 a minute per visitor (burst 2), 1 in progress, 16 KB body, Turnstile in the app |
 | Everything else: admin, upload, sync, API docs | any | LAN subnets only | 10 MB body for uploads |
 
-A public path returns 403 for any method other than the one listed.
+Use the wrong method on a public path and you get a 403.
 
----
+## Where this fits in my deployment
 
-## 🧩 **5. Where This Fits in the Reverse Proxy Deployment**
+The site itself gets published with my [Configure An Inventory Host Web Service For A Reverse Proxy](configure_an_inventory_host_web_service_for_a_reverse_proxy.md) runbook, and its certificate comes from the [Request Web Certificates Runbook](request_web_certificates_runbook.md). Everything here is a layer on top of that.
 
-Publishing the site itself follows the [Configure An Inventory Host Web Service For A Reverse Proxy](configure_an_inventory_host_web_service_for_a_reverse_proxy.md) runbook. Its certificate follows the [Request Web Certificates Runbook](request_web_certificates_runbook.md).
+**Heads up.** The site files on the proxy are managed by the deployment. Hand edits get overwritten on the next run, so make these changes part of your deployment. (I haven't fully done that yet myself. More on that at the end.)
 
-This how-to adds a layer on top of that site: the path allowlist and rate limits in the next section.
+## The Nginx config
 
-> ⚠️ **Note:** The site files on the proxy are managed by the deployment. Hand edits are overwritten on the next run, so make these changes part of the deployment.
+All of this lives on the frontend Nginx server. I put three snippets in `/data/nginx/snippets/` and have the site file `/data/nginx/sites-enabled/app.refol.us.conf` include them.
 
----
+**A note on paths.** I keep Nginx's files under `/data/nginx/`. A stock install usually uses `/etc/nginx/` instead (for example `/etc/nginx/snippets/` and `/etc/nginx/sites-enabled/`, or `/etc/nginx/conf.d/`). Adjust the paths to match your setup, here and in every `include` line below.
 
-## ⚙️ **6. Nginx Configuration**
+### Shared proxy settings: `app-proxy.conf`
 
-The configuration lives on the frontend Nginx server. Three snippets go in `/data/nginx/snippets/`, and the site file `/data/nginx/sites-enabled/app.refol.us.conf` includes them.
-
-> 📁 **Note:** These paths are examples from this homelab, which keeps Nginx's files under `/data/nginx/`. A stock install usually uses `/etc/nginx/` instead (for example `/etc/nginx/snippets/` and `/etc/nginx/sites-enabled/`, or `/etc/nginx/conf.d/`). Adjust them to match your Nginx install, here and in every `include` line below.
-
-### **Shared proxy settings: `app-proxy.conf`**
-
-A location that sets any `proxy_set_header` loses the inherited ones, so every location includes this file. Copy the settings from the site's existing `location /` block.
+This one tripped me up. A location block that sets any `proxy_set_header` loses all the headers it would have inherited. So I put the shared proxy settings in one file and include it in every location. Copy these from your site's existing `location /` block.
 
 {% raw %}
 ```
@@ -196,9 +188,11 @@ proxy_read_timeout    90;
 ```
 {% endraw %}
 
-### **Rate-limit zones: `app-limits.conf`**
+### Rate-limit zones: `app-limits.conf`
 
-These belong in Nginx's `http` context, so this file is included above the `server` block. Cloudflare sends the visitor's real IP in `CF-Connecting-IP`. LAN clients don't send it, so they fall back to their own address. Trusting that header is safe only because the server block admits nothing but Cloudflare and the LAN.
+These have to go in Nginx's `http` context, so this file gets included above the `server` block.
+
+The tricky part is rate-limiting the real visitor. All internet traffic comes from Cloudflare IPs, so limiting by IP would lump everybody together. Cloudflare sends the visitor's real IP in a header called `CF-Connecting-IP`, so I rate-limit on that. LAN clients don't send it, so they fall back to their own address. Trusting that header is only safe because the server block lets in nothing but Cloudflare and the LAN.
 
 {% raw %}
 ```
@@ -211,9 +205,9 @@ limit_conn_zone $app_client zone=app_conn:10m;
 ```
 {% endraw %}
 
-Zone names must be unique across all sites on the proxy, so prefix them with the site name.
+Zone names have to be unique across every site on the proxy, so prefix them with the site name.
 
-### **Locations: `app-locations.conf`**
+### Locations: `app-locations.conf`
 
 This replaces the site's original `location /` block.
 
@@ -254,22 +248,22 @@ location / {
 ```
 {% endraw %}
 
-If the page expects JSON errors, add a named location that returns a JSON 429 body and point `error_page 429` at it.
+If your page expects JSON errors, add a named location that returns a JSON 429 body and point `error_page 429` at it.
 
-### **Site file: `app.refol.us.conf`**
+### Site file: `app.refol.us.conf`
 
-Two changes:
+Only two changes here:
 
 1. Above the `server {` line, add `include /data/nginx/snippets/app-limits.conf;`.
 2. Replace the whole `location / { ... }` block with `include /data/nginx/snippets/app-locations.conf;`. Keep the existing `allow`, Cloudflare `include` and `deny all` lines above it.
 
-The server-level rules stay as they are: Cloudflare and the LAN subnets in, everyone else denied. TLS settings and certificates are unchanged.
+The server-level rules don't change. Cloudflare and the LAN subnets get in, everyone else gets denied. TLS settings and certificates stay the same.
 
-### **Keeping the Cloudflare ranges current**
+### Keep the Cloudflare ranges current
 
-The server block's Cloudflare allowlist comes from `cloudflare-allow.conf` and `cloudflare-allow-ipv6.conf`, written by the reverse proxy deployment. Cloudflare changes its ranges occasionally, and a stale list starts returning 403 to real visitors. Compare the files against [cloudflare.com/ips](https://www.cloudflare.com/ips/) periodically, and redeploy when they change.
+My server block's Cloudflare allowlist comes from `cloudflare-allow.conf` and `cloudflare-allow-ipv6.conf`, which the reverse proxy deployment writes. Cloudflare changes its ranges every so often, and a stale list starts handing 403s to real visitors. Every once in a while, compare the files against [cloudflare.com/ips](https://www.cloudflare.com/ips/) and redeploy if they changed.
 
-Test and reload after any change:
+After any change, test and reload:
 
 {% raw %}
 ```
@@ -279,11 +273,9 @@ sudo nginx -t && sudo systemctl reload nginx
 
 `nginx -t` needs root because it reads the TLS certificates under `/data/certs`.
 
----
+## Testing it
 
-## ✅ **7. Verification**
-
-Test from outside the network, for example from a phone on cellular data. From the LAN every path is allowed, so a LAN test proves nothing.
+Test from outside your network. I used my phone on cellular data. From the LAN every path is allowed, so a LAN test proves nothing.
 
 {% raw %}
 ```
@@ -294,9 +286,9 @@ curl -s -o /dev/null -w '%{http_code}\n' https://app.refol.us/api/submit       #
 ```
 {% endraw %}
 
-Then open the page and use it normally to confirm nothing it needs was left off the allowlist. A 403 in the browser's Network tab points to a missing path.
+Then open the page and use it normally. If you see a 403 in the browser's Network tab, you left a path off the allowlist.
 
-To check the Nginx rate limit, send a quick burst. The first three requests reach the app (and get 403 if it checks Turnstile). The rest get 429 from Nginx:
+To check the Nginx rate limit, fire off a quick burst. The first three requests make it to the app (and get a 403 if the app checks Turnstile). The rest get a 429 from Nginx:
 
 {% raw %}
 ```
@@ -307,15 +299,13 @@ done
 ```
 {% endraw %}
 
-Cloudflare's rate limiting rule can block a burst first. Check **Security → Events** in the Cloudflare dashboard to see which layer stopped it.
+Sometimes Cloudflare's rule blocks the burst first. **Security → Events** in the Cloudflare dashboard tells you which layer stopped it.
 
----
+## If something breaks
 
-## ↩️ **8. Rollback**
+The quickest way back is to redeploy the site without the changes. That restores the original site file.
 
-The quickest rollback is to redeploy the site without the changes, which restores the original site file.
-
-In an emergency, on the frontend, put the original `location /` block back into the site's `.conf` file in place of the `include` line, remove the limits include, then:
+In a pinch, on the frontend, put the original `location /` block back into the site's `.conf` file in place of the `include` line, remove the limits include, then:
 
 {% raw %}
 ```
@@ -323,23 +313,21 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 {% endraw %}
 
-The Cloudflare rate limiting rule can be disabled from the dashboard without touching Nginx.
+You can turn off the Cloudflare rate limiting rule from the dashboard without touching Nginx at all.
 
----
+## Lessons learned
 
-## 📝 **9. Notes**
+None of this was hard, but a few things caught me off guard. If you're setting up your own, here's what I'd tell you.
 
-- **Some links in the app may break for internet visitors.** Any button that calls a LAN-only endpoint returns 403 from outside. That's expected. The app may need to hide those buttons for public visitors.
-- **Don't turn on Nginx's real-IP module for these sites.** With `set_real_ip_from` and `real_ip_header CF-Connecting-IP`, Nginx would check the visitor's IP against the allowlist instead of Cloudflare's, and every internet visitor would get a 403. The `$app_client` map gives the rate limit the real IP without changing the address the allowlist sees.
-- **Turnstile and Nginx do different jobs.** Turnstile stops scripts from using public forms. Nginx's limits stop anyone from tying up the backend, even with requests Turnstile will reject. Keep both.
-- **Sites behind OAuth2 don't need this.** A site that requires sign-in through [OAuth2 Proxy](oauth2_proxy.md) is already closed to anonymous visitors. This how-to is for pages that must stay open to the public.
-- **429s show up in the proxy metrics.** See [Nginx Reverse Proxy Monitoring](nginx_reverse_proxy_monitoring.md) to watch for spikes.
+- **Some buttons will break for internet visitors.** Anything that calls a LAN-only endpoint returns a 403 from outside. That's expected. The app may need to hide those buttons for public visitors.
+- **Don't turn on Nginx's real-IP module for these sites.** It seems like the obvious move, but with `set_real_ip_from` and `real_ip_header CF-Connecting-IP`, Nginx checks the visitor's IP against the allowlist instead of Cloudflare's, and every internet visitor gets a 403. The `$app_client` map gets the real IP to the rate limiter without changing what the allowlist sees.
+- **Turnstile and Nginx do different jobs.** Turnstile stops scripts from using the public forms. Nginx's limits stop anyone from tying up the backend, even with requests Turnstile will reject anyway. Keep both.
+- **Sites behind OAuth2 don't need any of this.** A site that requires sign-in through [OAuth2 Proxy](oauth2_proxy.md) is already closed to anonymous visitors. This is for pages that have to stay open to the public.
+- **429s show up in the proxy metrics.** I keep an eye out for spikes using [Nginx Reverse Proxy Monitoring](nginx_reverse_proxy_monitoring.md).
 
----
+## How I manage it
 
-## 🛠️ **10. How This Homelab Manages It**
-
-Most of the pieces in this how-to are deployed with [Ansible](ansible.md) in this homelab. The rest are configured by hand in the Cloudflare dashboard or the Omada controller.
+Most of these pieces are deployed with [Ansible](ansible.md). The rest I set up by hand in the Cloudflare dashboard or the Omada controller.
 
 | Area | How it's managed | Page |
 | --- | --- | --- |
@@ -351,25 +339,20 @@ Most of the pieces in this how-to are deployed with [Ansible](ansible.md) in thi
 | Public DNS record | Cron script | [Automated Cloudflare DNS Updates](automated_cloudflare_dns_updates\.md) |
 | SSL mode, Turnstile, rate limiting rule | Cloudflare dashboard, by hand | [Cloudflare](cloudflare.md) |
 | VLANs and gateway ACLs | Omada controller, by hand | [VLAN Creation Procedure](vlan_creation_procedure\.md), [Gateway VLAN ACL Rules](gateway_vlan_acl_rules\.md) |
-| Path allowlist and rate-limit snippets | Not automated yet | See gaps below |
+| Path allowlist and rate-limit snippets | Not automated yet | See below |
 
-### **Gaps**
+## What's next
 
-- **Per-site snippets aren't in the Ansible deployment yet.** The site definitions in the reverse proxy runbook have no option for extra include files, so the snippets in section 6 are hand edits that the next deployment overwrites. The `rproxy` role needs an option for per-site includes, and the runbook needs a section on using it.
+There's one gap I still need to close, and it's on me. The per-site Nginx snippets aren't in my Ansible deployment yet. The site definitions in the reverse proxy runbook have no option for extra include files, so the snippets above are hand edits that the next deployment will overwrite. My `rproxy` role needs an option for per-site includes, and the runbook needs a section on how to use it. That's next on the list.
 
----
+All in all, it was worth the effort. ROSIE is open to the public, and the admin side is still mine.
 
-## 🔗 **Related Pages**
+## Try it, or read more
 
-- [Configure An Inventory Host Web Service For A Reverse Proxy](configure_an_inventory_host_web_service_for_a_reverse_proxy.md)
-- [Request Web Certificates Runbook](request_web_certificates_runbook.md)
-- [Cloudflare](cloudflare.md)
-- [Automated Cloudflare DNS Updates](automated_cloudflare_dns_updates.md)
-- [Reverse-Proxy](reverse-proxy.md)
-- [Reverse-Proxy with OAuth2 Integration](reverse-proxy_with_oauth2_integration.md)
-- [OAuth2 Proxy](oauth2_proxy.md)
-- [Homelab Network Architecture and Traffic Flows](homelab_network_architecture_and_traffic_flows.md)
-- [VLAN Architecture and Segmentation](vlan_architecture_and_segmentation.md)
-- [DMZ Network Design and Implementation](dmz_network_design_and_implementation.md)
-- [Gateway VLAN ACL Rules](gateway_vlan_acl_rules.md)
-- [Nginx Reverse Proxy Monitoring](nginx_reverse_proxy_monitoring.md)
+- **Try ROSIE:** [https://rosie.refol.us](https://rosie.refol.us). The public page works from anywhere. The admin side doesn't, and that's the point.
+- **How she was built:** [Building ROSIE](building_rosie.md), the story of going from zero to a local assistant on a $402 homelab server.
+- **The reverse proxy setup:** [Reverse-Proxy](reverse-proxy.md), [Configure An Inventory Host Web Service For A Reverse Proxy](configure_an_inventory_host_web_service_for_a_reverse_proxy.md) and [Request Web Certificates Runbook](request_web_certificates_runbook.md).
+- **Cloudflare:** [Cloudflare](cloudflare.md) and [Automated Cloudflare DNS Updates](automated_cloudflare_dns_updates.md).
+- **The network underneath:** [Homelab Network Architecture and Traffic Flows](homelab_network_architecture_and_traffic_flows.md), [VLAN Architecture and Segmentation](vlan_architecture_and_segmentation.md), [DMZ Network Design and Implementation](dmz_network_design_and_implementation.md) and [Gateway VLAN ACL Rules](gateway_vlan_acl_rules.md).
+- **Sites that need a sign-in instead:** [OAuth2 Proxy](oauth2_proxy.md) and [Reverse-Proxy with OAuth2 Integration](reverse-proxy_with_oauth2_integration.md).
+- **Keeping an eye on it:** [Nginx Reverse Proxy Monitoring](nginx_reverse_proxy_monitoring.md).

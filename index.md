@@ -35,6 +35,7 @@ A clustered **Proxmox Virtual Environment** provides the compute substrate for a
 * Automated VM provisioning with **[Ansible](ansible.md)**
 * **[Docker](docker.md)**-based container workloads
 * **[WSL2](wsl2.md)** used as an Ansible control node
+* **[Azure App Service](azure_app_service.md)** (Free tier) for public-facing web apps such as the Recipe Picker editor
 
 ---
 

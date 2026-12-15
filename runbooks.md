@@ -19,6 +19,7 @@ The following is a list of Runbooks grouped by category.
 | **[Configure An Inventory Host Web Service For A Reverse Proxy](configure_an_inventory_host_web_service_for_a_reverse_proxy.md)** | This runbook explains how to update an inventory so a host web service is available through the repository's reverse proxy setup. |
 | **[Rotate Azure Entra ID OAuth2 Client Secret Runbook](rotate_azure_entra_id_oauth2_client_secret_runbook.md)** | Follow these steps when Azure Entra ID App Registration secret expires. |
 | **[Manage The Ansible Entra ID Management App](manage_the_ansible_entra_id_management_app.md)** | Explains the Entra ID app registration that Ansible signs in as. |
+| **[Omada OpenVPN Connects but No Traffic Passes](omada_openvpn_connects_but_no_traffic_passes.md)** | Document the resolution for an Omada Client-to-Site OpenVPN issue where the VPN successfully connects and installs routes, but no internal or Internet traffic passes through the tunnel. |
 
 
 ---
@@ -46,11 +47,11 @@ The following is a list of Runbooks grouped by category.
 | **[Disable Code Server Runbook](disable_code_server_runbook.md)** | Step-by-step instructions to disable Code Server. |
 | **[Enable Code Server Runbook](enable_code_server_runbook.md)** | Step-by-step instructions to enable Code Server. |
 | **[Deploy SemaphoreUI Runbook](deploy_semaphoreui_runbook.md)** | Instructions to deploy or update SemaphoreUI services.     |
-| **[Mirror wiki pages to HTML static page runbook](mirror_wiki_pages_to_html_static_page_runbook.md)** | Step-by-step instructions on mirroring homelab wiki pages to https://homelab.refol.us |
+| **[Mirror wiki pages to HTML static page runbook](mirror_wiki_pages_to_html_static_page_runbook.md)** | Step-by-step instructions on mirroring homelab wiki pages to https://homelab.refol.us. |
 | **[Configure Semaphore UI Projects Runbook](configure_semaphore_ui_projects_runbook.md)** | Instructions on adding or modifying a Semaphore UI project |
-| **[Defining When Semaphore Runs a Scheduled Task](defining_when_semaphore_runs_a_scheduled_task.md)** | Provides details on configuring the **cron** field in a Semaphore UI scheduled task |
-| **[Configure WSL2 as an Ansible Control Node Runbook](configure_wsl2_as_an_ansible_control_node_runbook.md)** | Step-by-step instructions on how to use WSL2 as an Ansible control node |
-
+| **[Defining When Semaphore Runs a Scheduled Task](defining_when_semaphore_runs_a_scheduled_task.md)** | Provides details on configuring the **cron** field in a Semaphore UI scheduled task. |
+| **[Preparing WSL Ubuntu as an Ansible Controller](preparing_wsl_ubuntu_as_an_ansible_controller.md)** | Step-by-step instructions on how to prepare WSL2 as an Ansible controller. |
+| **[Installing code-server on an Ansible Control Node](installing_code-server_on_an_ansible_control_node.md)** | Step-by-step instructions on installing code-server. |
 ---
 
 ###  📈 Monitoring & Observability
